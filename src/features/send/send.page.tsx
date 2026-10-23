@@ -26,16 +26,17 @@ export function SendPage() {
   const balance = useBalance();
   const confirmed = useLiveQuery(() => getConfirmedBalance(db), [db]);
   const records = useLiveQuery(() => db.outbox.toArray(), [db]) ?? [];
-  const [phone, setPhone] = useState('');
+  const [username, setUsername] = useState('');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const digits = phone.replace(/\D/g, '');
+  const handle = username.trim().toLowerCase();
+  const isSelf = handle !== '' && handle === session?.user.username.toLowerCase();
   const lookup = useQuery({
-    queryKey: ['lookup', digits],
-    queryFn: () => lookupUser(digits),
-    enabled: digits.length >= 7 && sync.online === true,
+    queryKey: ['lookup', handle],
+    queryFn: () => lookupUser(handle),
+    enabled: handle.length >= 3 && !isSelf && sync.online === true,
     staleTime: 60_000,
   });
   const lookupMissing = lookup.error instanceof ApiError && lookup.error.status === 404;
@@ -48,16 +49,16 @@ export function SendPage() {
       setError('Enter an amount like 250 or 1,200.50.');
       return;
     }
-    if (digits.length < 7) {
-      setError('Enter the recipient’s phone number.');
+    if (handle.length < 3) {
+      setError('Enter the recipient’s username.');
       return;
     }
     if (lookupMissing) {
-      setError('No wallet with that phone number.');
+      setError('No wallet with that username.');
       return;
     }
-    const input = { to_phone: digits, amount_kobo: kobo, ...(lookup.data && { to_name: lookup.data.name }) };
-    const guard = guardSend(input, confirmed ?? null, records, session.user.phone);
+    const input = { to_username: handle, amount_kobo: kobo, ...(lookup.data && { to_name: lookup.data.name }) };
+    const guard = guardSend(input, confirmed ?? null, records, session.user.username);
     if (!guard.ok) {
       setError(guard.message);
       return;
@@ -66,7 +67,7 @@ export function SendPage() {
     setSaving(true);
     try {
       const r = await enqueueSend(db, input);
-      void offline.telemetry.track('transfer.queued', { key_tail: r.idempotencyKey.slice(-6), online: sync.online });
+      void offline.telemetry.track('transfer.queued', { id: r.id, online: sync.online });
       void offline.sync.drain();
       navigate(ROUTES.home, { replace: true });
     } catch (err) {
@@ -83,18 +84,20 @@ export function SendPage() {
           <Show when={balance.queued > 0}> · {formatKobo(balance.queued)} already waiting to send</Show>
         </div>
         <Field
-          label="Recipient phone"
-          name="to_phone"
-          type="tel"
-          inputMode="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          label="Recipient username"
+          name="to_username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={username}
+          onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))}
           autoFocus
+          error={isSelf ? 'You cannot send money to yourself.' : undefined}
           hint={
             lookup.data
               ? `Sending to ${lookup.data.name}`
               : lookupMissing
-                ? 'No wallet with that number.'
+                ? 'No wallet with that username.'
                 : sync.online === false
                   ? 'Offline: the name is checked when it sends.'
                   : undefined
@@ -105,9 +108,7 @@ export function SendPage() {
         <Button type="submit" size="lg" loading={saving} data-testid="send-submit">
           {sync.online === false ? 'Queue to send' : 'Send'}
         </Button>
-        <p className="text-center text-xs text-ink-muted">
-          Each send gets one idempotency key on this device. Retries reuse it, so the server posts it once.
-        </p>
+        <p className="text-center text-xs text-ink-muted">Sends are safe to queue without signal. They go out in order when you are back online.</p>
       </form>
     </Page>
   );

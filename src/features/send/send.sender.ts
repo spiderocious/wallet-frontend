@@ -19,7 +19,7 @@ export async function sendTransferIntent(db: WalletDb, record: OutboxRecord): Pr
   if (record.type !== INTENT.sendTransfer) return { ok: false, retry: false, reason: 'unknown_intent' };
   const p = record.payload as SendTransferPayload;
   try {
-    const res = await createTransfer({ to_phone: p.to_phone, amount_kobo: p.amount_kobo, client_created_at: p.client_created_at }, record.idempotencyKey);
+    const res = await createTransfer({ to_username: p.to_username, amount_kobo: p.amount_kobo, client_created_at: p.client_created_at }, record.idempotencyKey);
     await db.transaction('rw', db.transfers, db.kv, async () => {
       await db.transfers.put(toLocalTransfer(res.transfer));
       await setConfirmedBalance(db, toKobo(res.balance_kobo));

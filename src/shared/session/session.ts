@@ -8,7 +8,7 @@ import type { OfflineDb } from '@shared/offline';
 export interface User {
   id: string;
   name: string;
-  phone: string;
+  username: string;
 }
 
 export interface Session {

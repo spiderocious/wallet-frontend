@@ -12,10 +12,10 @@ import { launch, record } from './helpers';
 
 const WEB = process.env.WALLET_WEB ?? 'http://localhost:4174';
 const API = process.env.WALLET_API ?? 'http://localhost:8081';
-const PRESENTER = { phone: '08030000000', pin: '1234' };
+const PRESENTER = { username: 'feranmi', pin: '1234' };
 
 const stamp = Date.now().toString().slice(-7);
-const AUDIENCE = { name: 'Tunde Bakare', phone: `0813${stamp}`, pin: '2468' };
+const AUDIENCE = { name: 'Tunde Bakare', username: `tunde_${stamp}`, pin: '2468' };
 
 test('wallet: signup, online send, offline queue, ordered drain, server refusal, idempotent replay', async () => {
   const browser = await launch();
@@ -25,15 +25,15 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await stage.page.goto('/login');
   await stage.say.chapter({ n: 0, title: 'Wallet · the stage', detail: 'The presenter’s wallet on the projector. Transfers from the room land here as they drain.' }, 2600);
   await stage.say.caption('Presenter signs in and opens the stage view');
-  await stage.page.getByLabel('Phone').fill(PRESENTER.phone);
+  await stage.page.getByLabel('Username').fill(PRESENTER.username);
   await stage.page.getByLabel('4-digit PIN').fill(PRESENTER.pin);
   await stage.page.getByRole('button', { name: 'Sign in' }).click();
   await expect(stage.page.getByTestId('confirmed-balance')).not.toHaveText('…');
   await stage.page.goto('/stage');
   await expect(stage.page.getByTestId('stage-balance')).not.toHaveText('…');
-  await expect(stage.page.getByText('event stream')).toBeVisible();
+  await expect(stage.page.getByText('live', { exact: true })).toBeVisible();
   const received0 = Number(await stage.page.getByTestId('stage-received').textContent());
-  await stage.say.caption('Waiting. "event stream" means a server-sent event connection is open.');
+  await stage.say.caption('Waiting. "live" means a server-sent event connection is open.');
   await stage.shot('stage-waiting');
 
   // ---- audience member on a phone ----------------------------------------
@@ -46,7 +46,7 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await say.caption('Signing up as Tunde');
   await shot('signup');
   await p.getByLabel('Your name').fill(AUDIENCE.name);
-  await p.getByLabel('Phone').fill(AUDIENCE.phone);
+  await p.getByLabel('Username').fill(AUDIENCE.username);
   await p.getByLabel('4-digit PIN').fill(AUDIENCE.pin);
   await p.getByRole('button', { name: 'Create wallet' }).click();
   await expect(p.getByTestId('confirmed-balance')).toHaveText('₦5,000.00');
@@ -56,10 +56,10 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
 
   // ---- send online: the stage receives over the event stream -------------
   await say.chapter({ n: 2, title: 'Send with signal', detail: '₦500 to the presenter. The intent is queued, drained at once, and the stage hears about it over the event stream.', term: 'outbox · Idempotency-Key · SSE' });
-  await say.caption('Recipient looked up by phone, amount ₦500');
+  await say.caption('Recipient looked up by username, amount ₦500');
   await stage.say.caption('Watch "Received today" and the key tail of the newest row');
   await p.getByTestId('send-link').click();
-  await p.getByLabel('Recipient phone').fill(PRESENTER.phone);
+  await p.getByLabel('Recipient username').fill(PRESENTER.username);
   await expect(p.getByText(/Sending to/)).toBeVisible();
   await p.getByLabel('Amount (₦)').fill('500');
   await shot('send-online-filled');
@@ -70,8 +70,8 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await shot('home-after-online-send');
   await expect(stage.page.getByTestId('stage-received')).toHaveText(String(received0 + 1));
   await expect(stage.page.getByTestId('stage-recent')).toContainText('Tunde Bakare');
-  await expect(stage.page.getByText('event stream')).toBeVisible();
-  await expect(p.getByText('Live: receiving over a server-sent event stream')).toBeVisible();
+  await expect(stage.page.getByText('live', { exact: true })).toBeVisible();
+  await expect(p.getByText('Live updates on')).toBeVisible();
   await stage.say.result('Received over the stream, within a second of the phone sending.');
   await stage.shot('stage-first-received');
 
@@ -81,13 +81,13 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await say.caption('Probing the server by hand: unreachable');
   await p.getByTestId('status-strip').click();
   await p.getByTestId('sync-now').click();
-  await expect(p.getByTestId('probe-state')).toHaveText('server unreachable');
+  await expect(p.getByTestId('probe-state')).toHaveText('no connection');
   await p.getByRole('link', { name: 'Back' }).click();
   await expect(p.getByTestId('status-strip')).toHaveAttribute('data-online', 'false');
   for (const amount of ['1200', '300']) {
     await say.caption(`Queueing ₦${Number(amount).toLocaleString()} to the presenter, offline`);
     await p.getByTestId('send-link').click();
-    await p.getByLabel('Recipient phone').fill(PRESENTER.phone);
+    await p.getByLabel('Recipient username').fill(PRESENTER.username);
     await expect(p.getByText(/Sending to|Offline: the name is checked/)).toBeVisible();
     await p.getByLabel('Amount (₦)').fill(amount);
     await p.getByRole('button', { name: 'Queue to send' }).click();
@@ -103,12 +103,16 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await say.chapter({ n: 4, title: 'The local guard', detail: 'A ₦3,500 send is refused on the device: it exceeds what is available once the queue is counted. The server is still the final judge.', term: 'guard = courtesy · commit = truth' });
   await say.caption('Trying to queue ₦3,500 with ₦3,000 available');
   await p.getByTestId('send-link').click();
-  await p.getByLabel('Recipient phone').fill(PRESENTER.phone);
+  await p.getByLabel('Recipient username').fill(PRESENTER.username);
   await p.getByLabel('Amount (₦)').fill('3500');
   await p.getByRole('button', { name: 'Queue to send' }).click();
   await expect(p.getByRole('alert')).toContainText('already waiting to send');
   await say.warn('Refused on the device, with the reason inline, next to the field.', 2200);
   await shot('send-offline-guard');
+  await say.caption('Sending to your own username is blocked before it is even queued');
+  await p.getByLabel('Recipient username').fill(AUDIENCE.username);
+  await expect(p.getByText('You cannot send money to yourself.')).toBeVisible();
+  await shot('send-self-blocked');
   await p.getByRole('link', { name: 'Back' }).click();
 
   // ---- reload offline: the queue and the balance survive ------------------
@@ -145,7 +149,7 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await phone.context.setOffline(true);
   await say.caption('Offline again. Queueing ₦2,500.');
   await p.getByTestId('send-link').click();
-  await p.getByLabel('Recipient phone').fill(PRESENTER.phone);
+  await p.getByLabel('Recipient username').fill(PRESENTER.username);
   await p.getByLabel('Amount (₦)').fill('2500');
   await p.getByRole('button', { name: 'Queue to send' }).click();
   await expect(p.getByTestId('pending-count')).toHaveText('1 waiting to send');
@@ -154,11 +158,11 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await say.caption('A second device, online, sends ₦2,900 from the same account');
   await stage.say.caption('A second device on Tunde’s account sends ₦2,900 directly');
   const other = await request.newContext({ baseURL: API });
-  const login = await other.post('/api/v1/auth/login', { data: { phone: AUDIENCE.phone, pin: AUDIENCE.pin } });
+  const login = await other.post('/api/v1/auth/login', { data: { username: AUDIENCE.username, pin: AUDIENCE.pin } });
   const { data: session } = (await login.json()) as { data: { token: string } };
   const spend = await other.post('/api/v1/transfers', {
     headers: { Authorization: `Bearer ${session.token}`, 'Idempotency-Key': `other-device-${stamp}` },
-    data: { to_phone: PRESENTER.phone, amount_kobo: 290_000, client_created_at: new Date().toISOString() },
+    data: { to_username: PRESENTER.username, amount_kobo: 290_000, client_created_at: new Date().toISOString() },
   });
   expect(spend.status()).toBe(201);
   await expect(stage.page.getByTestId('stage-received')).toHaveText(String(received0 + 4));
@@ -182,7 +186,7 @@ test('wallet: signup, online send, offline queue, ordered drain, server refusal,
   await stage.say.caption('Two identical POSTs with one key: the count should move by exactly one');
   const before = Number(await stage.page.getByTestId('stage-received').textContent());
   const key = `replay-${stamp}`;
-  const body = { to_phone: PRESENTER.phone, amount_kobo: 5_000, client_created_at: new Date().toISOString() };
+  const body = { to_username: PRESENTER.username, amount_kobo: 5_000, client_created_at: new Date().toISOString() };
   const a = await other.post('/api/v1/transfers', { headers: { Authorization: `Bearer ${session.token}`, 'Idempotency-Key': key }, data: body });
   const b = await other.post('/api/v1/transfers', { headers: { Authorization: `Bearer ${session.token}`, 'Idempotency-Key': key }, data: body });
   expect(a.status()).toBe(201);

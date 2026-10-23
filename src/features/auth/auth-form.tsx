@@ -23,7 +23,7 @@ interface Props {
   submitLabel: string;
   /** Sign-up asks for a name; sign-in does not. */
   withName?: boolean;
-  request: (input: { name: string; phone: string; pin: string }) => Promise<SessionResponse>;
+  request: (input: { name: string; username: string; pin: string }) => Promise<SessionResponse>;
   footer: ReactNode;
 }
 
@@ -32,7 +32,7 @@ export function AuthForm({ title, lead, submitLabel, withName = false, request, 
   const { db } = useOffline();
   const { session, ready } = useSession();
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [username, setUsername] = useState('');
   const [pin, setPin] = useState('');
 
   const mutation = useMutation({
@@ -52,7 +52,7 @@ export function AuthForm({ title, lead, submitLabel, withName = false, request, 
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    mutation.mutate({ name: name.trim(), phone: phone.trim(), pin });
+    mutation.mutate({ name: name.trim(), username: username.trim().toLowerCase(), pin });
   }
 
   return (
@@ -67,15 +67,17 @@ export function AuthForm({ title, lead, submitLabel, withName = false, request, 
           <Field label="Your name" name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={fieldError('name')} />
         </Show>
         <Field
-          label="Phone"
-          name="phone"
-          type="tel"
-          inputMode="tel"
+          label="Username"
+          name="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           autoComplete="username"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          error={fieldError('phone')}
-          placeholder="0803 000 0000"
+          value={username}
+          onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))}
+          error={fieldError('username')}
+          placeholder="tunde_b"
+          hint={withName ? 'Letters, numbers and underscores. This is how people send to you.' : undefined}
         />
         <Field
           label="4-digit PIN"

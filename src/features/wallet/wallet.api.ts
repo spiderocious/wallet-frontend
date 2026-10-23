@@ -18,7 +18,7 @@ export interface TransferWire {
 }
 
 export interface CreateTransferRequest {
-  to_phone: string;
+  to_username: string;
   amount_kobo: number;
   client_created_at: string;
 }
@@ -71,8 +71,8 @@ export function createTransfer(body: CreateTransferRequest, idempotencyKey: stri
   return post<CreateTransferResponse>(EP.transfers, body, idempotencyKey);
 }
 
-export function lookupUser(phone: string): Promise<Lookup> {
-  return get<Lookup>(EP.users, { searchParams: { phone } });
+export function lookupUser(username: string): Promise<Lookup> {
+  return get<Lookup>(EP.users, { searchParams: { username } });
 }
 
 export function getStage(): Promise<Stage> {

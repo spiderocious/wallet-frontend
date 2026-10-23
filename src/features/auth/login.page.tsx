@@ -7,9 +7,9 @@ export function LoginPage() {
   return (
     <AuthForm
       title="Wallet"
-      lead="Sign in on any device. Your balance lives on the server; your queued sends live on this phone."
+      lead="Sign in on any device and pick up where you left off."
       submitLabel="Sign in"
-      request={({ phone, pin }) => login({ phone, pin })}
+      request={({ username, pin }) => login({ username, pin })}
       footer={
         <>
           New here? <AuthLink to={ROUTES.signup}>Open a wallet</AuthLink>

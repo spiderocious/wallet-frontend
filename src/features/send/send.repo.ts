@@ -9,7 +9,7 @@ import { enqueue, type OutboxRecord } from '@shared/offline';
 import { INTENT, type SendTransferPayload } from './send.intents';
 
 export interface SendInput {
-  to_phone: string;
+  to_username: string;
   to_name?: string;
   amount_kobo: number;
 }
@@ -17,9 +17,9 @@ export interface SendInput {
 export type GuardResult = { ok: true } | { ok: false; message: string };
 
 /** Checks a send against what the device knows. Never consults the network. */
-export function guardSend(input: SendInput, confirmed: ConfirmedBalance | null, records: OutboxRecord[], selfPhone: string): GuardResult {
+export function guardSend(input: SendInput, confirmed: ConfirmedBalance | null, records: OutboxRecord[], selfUsername: string): GuardResult {
   if (input.amount_kobo <= 0) return { ok: false, message: 'Enter an amount above zero.' };
-  if (input.to_phone.replace(/\D/g, '') === selfPhone.replace(/\D/g, '')) return { ok: false, message: 'You cannot send to yourself.' };
+  if (input.to_username.toLowerCase() === selfUsername.toLowerCase()) return { ok: false, message: 'You cannot send money to yourself.' };
   const view = balanceView(confirmed, records);
   if (view.available === null) return { ok: false, message: 'Balance not known yet. Connect once, then you can send offline.' };
   if (input.amount_kobo > view.available) {
@@ -32,7 +32,7 @@ export function guardSend(input: SendInput, confirmed: ConfirmedBalance | null, 
 /** Writes the intent. Returns the record so the UI can show its key. */
 export async function enqueueSend(db: WalletDb, input: SendInput, now = new Date()): Promise<OutboxRecord> {
   const payload: SendTransferPayload = {
-    to_phone: input.to_phone,
+    to_username: input.to_username,
     ...(input.to_name && { to_name: input.to_name }),
     amount_kobo: input.amount_kobo,
     client_created_at: now.toISOString(),

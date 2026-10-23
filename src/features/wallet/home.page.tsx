@@ -20,10 +20,10 @@ import { useBalance, useLiveEvents, useLocalTransfers, useServerRefresh } from '
 
 const reasonText: Record<string, string> = {
   insufficient_balance: 'Refused by the server: not enough balance when it arrived.',
-  recipient_not_found: 'No wallet with that phone number.',
+  recipient_not_found: 'No wallet with that username.',
   self_transfer: 'You cannot send to yourself.',
   attempts_exhausted: 'Gave up after repeated failures.',
-  idempotency_mismatch: 'Same key, different request. Dropped for safety.',
+  idempotency_mismatch: 'This send could not be verified and was dropped.',
 };
 
 function QueuedRow({ record, onDismiss }: Readonly<{ record: OutboxRecord; onDismiss: () => void }>) {
@@ -36,11 +36,11 @@ function QueuedRow({ record, onDismiss }: Readonly<{ record: OutboxRecord; onDis
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate font-medium text-ink">To {p.to_name ?? p.to_phone}</p>
+          <p className="truncate font-medium text-ink">To {p.to_name ?? `@${p.to_username}`}</p>
           <Badge tone={failed ? 'danger' : 'warning'}>{failed ? 'Refused' : record.status === 'inflight' ? 'Sending' : 'Waiting to send'}</Badge>
         </div>
         <p className="truncate text-xs text-ink-muted">
-          {failed ? (reasonText[record.lastReason ?? ''] ?? record.lastReason) : `attempt ${record.attempt} · key …${record.idempotencyKey.slice(-6)}`}
+          {failed ? (reasonText[record.lastReason ?? ''] ?? 'Could not be sent.') : record.attempt > 0 ? `Retrying (attempt ${record.attempt})` : 'Will send when you are back online'}
         </p>
       </div>
       <span className="font-semibold text-ink tabular-nums">{formatKobo(p.amount_kobo)}</span>
@@ -98,7 +98,7 @@ export function HomePage() {
       }
     >
       <Card className="bg-brand text-white">
-        <p className="text-sm text-white/80">Balance the server confirmed</p>
+        <p className="text-sm text-white/80">Balance</p>
         <p className="mt-1 text-4xl font-semibold tabular-nums" data-testid="confirmed-balance">
           {balance.confirmed === null ? '…' : formatKobo(balance.confirmed)}
         </p>
@@ -113,7 +113,7 @@ export function HomePage() {
           </span>
         </div>
         <p className="mt-2 text-xs text-white/60">
-          {live.mode === 'stream' ? 'Live: receiving over a server-sent event stream' : live.mode === 'polling' ? 'Live stream down; checking every 5 s' : 'Offline; will catch up on reconnect'}
+          {live.mode === 'stream' ? 'Live updates on' : live.mode === 'polling' ? 'Checking for new transfers every few seconds' : 'Offline. You will catch up when you are back online.'}
         </p>
       </Card>
 
@@ -148,7 +148,7 @@ export function HomePage() {
         <CardTitle>History</CardTitle>
         <Show
           when={transfers !== undefined && transfers.length > 0}
-          fallback={<Show when={transfers !== undefined}><Empty icon={<ArrowDownLeft className="size-6" />} title="No transfers yet" body="Send some of your ₦5,000 to someone in the room." /></Show>}
+          fallback={<Show when={transfers !== undefined}><Empty icon={<ArrowDownLeft className="size-6" />} title="No transfers yet" body="Send some of your ₦5,000 to a friend by username." /></Show>}
         >
           <ul className="flex flex-col gap-2">
             <Repeat each={transfers ?? []}>{(t) => <TransferRow key={t.id} t={t} me={me} />}</Repeat>

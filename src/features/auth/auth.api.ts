@@ -4,13 +4,13 @@ import type { KoboWire } from '@shared/money';
 import type { User } from '@shared/session/session';
 
 export interface SignupRequest {
-  phone: string;
+  username: string;
   name: string;
   pin: string;
 }
 
 export interface LoginRequest {
-  phone: string;
+  username: string;
   pin: string;
 }
 
