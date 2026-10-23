@@ -5,7 +5,7 @@ import { defineConfig } from '@playwright/test';
 // production build with its service worker, which is what we want to prove.
 export default defineConfig({
   testDir: './tests',
-  timeout: 420_000,
+  timeout: 900_000, // live runs cross a real network; local runs finish in a third of this
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,

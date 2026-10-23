@@ -51,4 +51,4 @@ Demo recording: `pnpm build && pnpm preview` (:4174), then `cd qa && pnpm test &
 
 ## Deploy
 
-`netlify.toml` serves `dist`, proxies `/api/*` to the Railway backend, falls back to `index.html`, and keeps `sw.js` and `precache.json` uncached.
+`netlify.toml` serves `dist` and falls back to `index.html`, keeping `sw.js` and `precache.json` uncached. The app calls the Railway API directly (`VITE_API_URL` at build time) because Netlify's proxy rewrites buffer the server-sent event stream; the backend lists the Netlify origin in `CORS_ORIGIN`. Fieldkit, which has no stream, uses the same-origin proxy instead.

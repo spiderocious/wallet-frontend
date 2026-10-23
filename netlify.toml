@@ -1,6 +1,8 @@
-# Netlify serves the built bundle and proxies the API so the browser stays
-# same-origin with it. That is what lets the service worker's probe and the
-# idempotent writes work without CORS preflights.
+# Netlify serves the built bundle. The wallet talks to its API directly
+# (VITE_API_URL at build time) rather than through a proxy rewrite, because
+# Netlify's proxy buffers the server-sent event stream until it closes. The
+# backend allows this origin in CORS_ORIGIN. The /api rewrite below is kept
+# for plain fetches made with a relative URL, such as the ping from devtools.
 [build]
   command = "pnpm build"
   publish = "dist"
@@ -8,6 +10,7 @@
 [build.environment]
   NODE_VERSION = "22"
   PNPM_VERSION = "11"
+  VITE_API_URL = "https://wallet-api-production-cec7.up.railway.app"
 
 [[redirects]]
   from = "/api/*"
