@@ -10,11 +10,11 @@
 [build.environment]
   NODE_VERSION = "22"
   PNPM_VERSION = "11"
-  VITE_API_URL = "https://wallet-api-production-cec7.up.railway.app"
+  VITE_API_URL = "https://devfest-wallet-api.brimble.app"
 
 [[redirects]]
   from = "/api/*"
-  to = "https://wallet-api-production-cec7.up.railway.app/api/:splat"
+  to = "https://devfest-wallet-api.brimble.app/api/:splat"
   status = 200
   force = true
 
